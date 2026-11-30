@@ -18,6 +18,14 @@
   let sort       = 'recent';  // 'recent' | 'title' | 'progress'
   let activeTags = new Set(); // Set<string> of active tag names
   let tagMode    = 'or';      // 'or' | 'and'
+  let query      = '';        // title/author search, sent to the backend as ?q=
+  let searchTimer;
+  let reloadSeq  = 0;
+
+  function onSearch() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(reload, 150);
+  }
 
   const SORTS = [
     { key: 'recent',   label: 'Recent'   },
@@ -41,7 +49,10 @@
       params.tags = [...activeTags].join(',');
       if (activeTags.size > 1) params.tag_mode = tagMode;
     }
+    if (query.trim()) params.q = query.trim();
+    const seq = ++reloadSeq;
     const [newDocs, newTagList] = await Promise.all([getDocs(params), getTags()]);
+    if (seq !== reloadSeq) return;  // a newer search is in flight; drop stale results
     docs    = newDocs;
     allTags = newTagList;
     loading = false;
@@ -76,7 +87,7 @@
     };
   });
 
-  onDestroy(() => es?.close());
+  onDestroy(() => { es?.close(); clearTimeout(searchTimer); });
 
   // ── Sort / tag filter ─────────────────────────────────────────────────────
 
@@ -194,6 +205,14 @@
 >
   <header>
     <span class="logo">⚡ pdflash</span>
+    <input
+      type="search"
+      class="search"
+      placeholder="Search title or author…"
+      aria-label="Search documents by title or author"
+      bind:value={query}
+      on:input={onSearch}
+    />
     <label class="btn-upload" class:busy={uploading}>
       {uploading ? 'Uploading…' : '+ Upload PDF'}
       <input type="file" accept=".pdf" multiple on:change={handleFileInput} style="display:none" />
@@ -284,7 +303,9 @@
       <p class="hint">Loading…</p>
     {:else if docs.length === 0}
       <p class="hint">
-        {activeTags.size > 0 ? 'No documents match the selected tags.' : 'No documents yet — drop a PDF here or click Upload.'}
+        {query.trim() ? `No documents match "${query.trim()}".`
+          : activeTags.size > 0 ? 'No documents match the selected tags.'
+          : 'No documents yet — drop a PDF here or click Upload.'}
       </p>
     {:else}
       <div class="grid">
@@ -381,6 +402,7 @@
   /* ── Header ── */
   header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     margin-bottom: 16px;
     gap: 12px;
@@ -390,6 +412,21 @@
     font-weight: 700;
     letter-spacing: -.02em;
   }
+  .search {
+    flex: 1 1 200px;
+    max-width: 380px;
+    background: #1c1c1c;
+    border: 1px solid #2a2a2a;
+    border-radius: 6px;
+    color: #e0e0e0;
+    font: inherit;
+    font-size: .85rem;
+    padding: 6px 10px;
+  }
+  .search::placeholder { color: #888; }
+  .search:focus { outline: none; border-color: #3b82f6; }
+  @media (hover: none) { .search { font-size: 16px; } }  /* avoid iOS zoom on focus */
+
   .btn-upload {
     margin-left: auto;
     padding: 7px 16px;
