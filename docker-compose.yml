@@ -1,6 +1,7 @@
 services:
   app:
-    build: .
+    image: ghcr.io/canada87/pdflash:latest
+    # build: .   # uncomment to build locally instead of pulling
     ports:
       - "${PORT:-8000}:8000"
     volumes:

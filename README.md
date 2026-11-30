@@ -28,6 +28,8 @@ docker compose up -d
 
 Open [http://localhost:8000](http://localhost:8000), then drop PDFs into `./pdfs/` or use the Upload button in the UI.
 
+The compose file pulls the prebuilt image `ghcr.io/canada87/pdflash:latest`, published by GitHub Actions on every push to `main`. Pushing a `vX.Y.Z` tag also publishes `ghcr.io/canada87/pdflash:X.Y.Z` and creates a GitHub Release. To build locally instead, swap `image:` for `build: .` in `docker-compose.yml`.
+
 ## Configuration
 
 Copy `.env.example` to `.env` and edit as needed. Docker Compose reads it automatically.
