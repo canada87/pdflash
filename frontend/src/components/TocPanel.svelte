@@ -91,7 +91,7 @@
     background: none;
     border: none;
     border-bottom: 2px solid transparent;
-    color: #666;
+    color: #888;
     font-size: .72rem;
     padding: 5px 6px 7px;
     cursor: pointer;
@@ -104,7 +104,7 @@
   .close {
     background: none;
     border: none;
-    color: #555;
+    color: #888;
     font-size: .75rem;
     cursor: pointer;
     padding: 4px 6px;
@@ -124,7 +124,7 @@
   }
 
   .empty {
-    color: #555;
+    color: #888;
     font-size: .78rem;
     padding: 16px 12px;
     line-height: 1.5;
@@ -159,7 +159,7 @@
   .toc-item.current { color: #3b82f6; }
 
   .toc-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .toc-pg    { flex-shrink: 0; color: #555; font-size: .68rem; }
+  .toc-pg    { flex-shrink: 0; color: #888; font-size: .68rem; }
   .toc-item.current .toc-pg { color: #2563eb; }
 
   /* ── Bookmark rows ── */
@@ -188,12 +188,12 @@
   }
   .bm-row.current .bm-go { color: #93c5fd; }
   .bm-page  { font-weight: 600; }
-  .bm-label { color: #666; font-size: .68rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bm-label { color: #888; font-size: .68rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .bm-del {
     background: none;
     border: none;
-    color: #444;
+    color: #888;
     font-size: .7rem;
     cursor: pointer;
     padding: 4px 6px;

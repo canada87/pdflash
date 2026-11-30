@@ -8,6 +8,7 @@
   let allTags = [];
   let loading   = true;
   let uploading = false;
+  let error     = '';   // last failed action, shown under the header
   let es;
 
   // doc_id (number) → {title, pct}
@@ -77,10 +78,6 @@
 
   onDestroy(() => es?.close());
 
-  function openDoc(doc) {
-    location.hash = `#/r/${doc.id}/${doc.last_page || 1}`;
-  }
-
   // ── Sort / tag filter ─────────────────────────────────────────────────────
 
   function setSort(s) {
@@ -102,24 +99,24 @@
 
   // ── Upload ────────────────────────────────────────────────────────────────
 
-  async function handleFileInput(e) {
-    const files = [...e.target.files];
+  async function uploadFiles(files) {
     if (!files.length) return;
     uploading = true;
-    for (const f of files) {
-      try { await uploadDoc(f); } catch (err) { console.error('Upload failed', err); }
-    }
+    error = '';
+    const results = await Promise.allSettled(files.map(f => uploadDoc(f)));
+    const failed = files.filter((_, i) => results[i].status === 'rejected');
+    if (failed.length) error = `Upload failed: ${failed.map(f => f.name).join(', ')}`;
     uploading = false;
+  }
+
+  async function handleFileInput(e) {
+    await uploadFiles([...e.target.files]);
     e.target.value = '';
   }
 
   function handleDrop(e) {
     e.preventDefault();
-    const files = [...e.dataTransfer.files].filter(f => f.name.endsWith('.pdf'));
-    if (!files.length) return;
-    uploading = true;
-    Promise.all(files.map(f => uploadDoc(f).catch(console.error)))
-      .then(() => { uploading = false; });
+    uploadFiles([...e.dataTransfer.files].filter(f => f.name.toLowerCase().endsWith('.pdf')));
   }
 
   // ── Tag assignment modal ──────────────────────────────────────────────────
@@ -134,13 +131,19 @@
     newTagName = '';
   }
 
-  async function toggleDocTag(tag, checked) {
+  async function toggleDocTag(tag, box) {
     if (!editingDoc) return;
+    const checked = box.checked;
+    error = '';
+    const res = await (checked ? addDocTag : removeDocTag)(editingDoc.id, tag.id).catch(() => null);
+    if (!res?.ok) {
+      error = `Could not update tag "${tag.name}".`;
+      box.checked = !checked;
+      return;
+    }
     if (checked) {
-      await addDocTag(editingDoc.id, tag.id);
       editingDoc = { ...editingDoc, tags: [...(editingDoc.tags ?? []), tag.name] };
     } else {
-      await removeDocTag(editingDoc.id, tag.id);
       editingDoc = { ...editingDoc, tags: (editingDoc.tags ?? []).filter(n => n !== tag.name) };
     }
     reload();
@@ -149,7 +152,10 @@
   async function addNewTag() {
     const name = newTagName.trim();
     if (!name) return;
-    const tag = await createTag(name);
+    error = '';
+    let tag;
+    try { tag = await createTag(name); }
+    catch (err) { error = `Could not create tag "${name}": ${err.message}`; return; }
     newTagName = '';
     await reload();
     if (editingDoc) {
@@ -161,7 +167,9 @@
 
   async function handleDelete(doc) {
     if (!confirm(`Delete "${doc.title}"?\nThis removes the document and all its cached data.`)) return;
-    await deleteDoc(doc.id);
+    error = '';
+    const res = await deleteDoc(doc.id).catch(() => null);
+    if (!res?.ok) error = `Could not delete "${doc.title}".`;
     reload();
   }
 
@@ -191,6 +199,13 @@
       <input type="file" accept=".pdf" multiple on:change={handleFileInput} style="display:none" />
     </label>
   </header>
+
+  {#if error}
+    <p class="error" role="alert">
+      {error}
+      <button class="error-close" on:click={() => (error = '')} aria-label="Dismiss error">✕</button>
+    </p>
+  {/if}
 
   <!-- ── Sort + tag filter bar ── -->
   <div class="filter-bar">
@@ -277,7 +292,6 @@
           <DocCard
             {doc}
             {allTags}
-            on:open={() => openDoc(doc)}
             on:filter-tag={(e) => toggleTag(e.detail)}
             on:edit-tags={(e) => openTagModal(e.detail)}
             on:delete={(e) => handleDelete(e.detail)}
@@ -288,15 +302,17 @@
   </section>
 </div>
 
+<svelte:window on:keydown={e => { if (editingDoc && e.key === 'Escape') closeTagModal(); }} />
+
 <!-- ── Tag assignment modal ── -->
 {#if editingDoc}
-  <!-- svelte-ignore a11y-click-events-have-key-events -->
+  <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
   <div class="backdrop" on:click={closeTagModal}>
-    <!-- svelte-ignore a11y-click-events-have-key-events -->
-    <div class="modal" on:click|stopPropagation>
+    <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-noninteractive-element-interactions -->
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tag-modal-title" on:click|stopPropagation>
       <div class="modal-header">
-        <span class="modal-title">Tags — <em>{editingDoc.title}</em></span>
-        <button class="modal-close" on:click={closeTagModal}>✕</button>
+        <span class="modal-title" id="tag-modal-title">Tags — <em>{editingDoc.title}</em></span>
+        <button class="modal-close" on:click={closeTagModal} aria-label="Close">✕</button>
       </div>
 
       <div class="modal-body">
@@ -311,7 +327,7 @@
                 <input
                   type="checkbox"
                   checked={(editingDoc.tags ?? []).includes(cat.name)}
-                  on:change={(e) => toggleDocTag(cat, e.target.checked)}
+                  on:change={(e) => toggleDocTag(cat, e.target)}
                 />
                 <span class="tag-name">{cat.name}</span>
               </label>
@@ -324,7 +340,7 @@
                   <input
                     type="checkbox"
                     checked={(editingDoc.tags ?? []).includes(child.name)}
-                    on:change={(e) => toggleDocTag(child, e.target.checked)}
+                    on:change={(e) => toggleDocTag(child, e.target)}
                   />
                   <span class="tag-name">{child.name}</span>
                 </label>
@@ -335,11 +351,14 @@
       </div>
 
       <div class="modal-footer">
+        <!-- svelte-ignore a11y-autofocus -->
         <input
           class="tag-input"
           bind:value={newTagName}
           placeholder="Quick add tag…"
-          on:keydown={e => { if (e.key==='Enter') addNewTag(); if (e.key==='Escape') closeTagModal(); }}
+          aria-label="New tag name"
+          on:keydown={e => { if (e.key==='Enter') addNewTag(); }}
+          autofocus
         />
         <button class="btn-add" on:click={addNewTag}>Add</button>
       </div>
@@ -352,7 +371,7 @@
 
 <style>
   .page {
-    height: 100vh;
+    height: 100dvh;
     overflow-y: auto;
     padding: 20px 24px 48px;
     max-width: 1600px;
@@ -384,6 +403,27 @@
   .btn-upload:hover { background: #2563eb; }
   .btn-upload.busy  { background: #1d4ed8; pointer-events: none; }
 
+  .error {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+    padding: 8px 12px;
+    border: 1px solid rgba(239,68,68,.4);
+    background: rgba(239,68,68,.1);
+    border-radius: 6px;
+    color: #fca5a5;
+    font-size: .85rem;
+  }
+  .error-close {
+    margin-left: auto;
+    background: none;
+    border: none;
+    color: inherit;
+    cursor: pointer;
+    padding: 2px 6px;
+  }
+
   /* ── Filter bar ── */
   .filter-bar {
     display: flex;
@@ -403,7 +443,7 @@
   .sort-btn {
     background: none;
     border: 1px solid #2a2a2a;
-    color: #666;
+    color: #888;
     border-radius: 5px;
     padding: 4px 10px;
     font-size: .75rem;
@@ -422,7 +462,7 @@
   .pill {
     background: none;
     border: 1px solid #2a2a2a;
-    color: #666;
+    color: #888;
     border-radius: 12px;
     padding: 3px 10px;
     font-size: .72rem;
@@ -454,7 +494,7 @@
   .clear-btn {
     background: none;
     border: none;
-    color: #555;
+    color: #888;
     font-size: .72rem;
     cursor: pointer;
     padding: 2px 5px;
@@ -465,12 +505,12 @@
   .manage-link {
     margin-left: auto;
     font-size: .72rem;
-    color: #444;
+    color: #888;
     text-decoration: none;
     transition: color 80ms;
     flex-shrink: 0;
   }
-  .manage-link:hover { color: #888; }
+  .manage-link:hover { color: #ccc; }
 
   /* ── Sections ── */
   section { margin-bottom: 36px; }
@@ -483,7 +523,7 @@
     font-size: .75rem;
     text-transform: uppercase;
     letter-spacing: .08em;
-    color: #555;
+    color: #888;
     margin-bottom: 14px;
   }
   .tag-badge {
@@ -497,7 +537,7 @@
   .mode-badge {
     font-size: .6rem;
     font-weight: 700;
-    color: #555;
+    color: #888;
     letter-spacing: .06em;
   }
 
@@ -507,7 +547,7 @@
     gap: 14px;
   }
 
-  .hint { color: #555; font-size: .875rem; }
+  .hint { color: #888; font-size: .875rem; }
   .hint a { color: #3b82f6; }
 
   /* ── Processing section ── */
@@ -543,7 +583,7 @@
   }
   .proc-pct {
     font-size: .72rem;
-    color: #555;
+    color: #888;
     width: 34px;
     text-align: right;
     flex-shrink: 0;
@@ -591,7 +631,7 @@
   .modal-close {
     background: none;
     border: none;
-    color: #555;
+    color: #888;
     cursor: pointer;
     font-size: .8rem;
     padding: 2px 6px;
@@ -688,7 +728,7 @@
   }
   .modal-manage a {
     font-size: .72rem;
-    color: #444;
+    color: #888;
     text-decoration: none;
     transition: color 80ms;
   }

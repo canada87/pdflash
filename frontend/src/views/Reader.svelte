@@ -273,14 +273,14 @@
     <span class="title">{doc.title}</span>
 
     <div class="nav">
-      <button on:click={() => goTo(page - step)} disabled={atFirst} title="Previous (←)">‹</button>
+      <button on:click={() => goTo(page - step)} disabled={atFirst} title="Previous (←)" aria-label="Previous">‹</button>
       <button class="page-btn" on:click={promptGoTo} title="Jump to page (G)">
         <span>
           {page}{#if doubleMode && page + 1 <= doc.page_count}–{page + 1}{/if}
         </span>
         <span class="of">/ {doc.page_count}</span>
       </button>
-      <button on:click={() => goTo(page + step)} disabled={atLast} title="Next (→)">›</button>
+      <button on:click={() => goTo(page + step)} disabled={atLast} title="Next (→)" aria-label="Next">›</button>
     </div>
 
     <div class="toolbar-right">
@@ -293,33 +293,33 @@
         class="icon-btn"
         class:active={showSearch}
         on:click={() => (showSearch = !showSearch)}
-        title="Search (/)">⌕</button>
+        title="Search (/)" aria-label="Search">⌕</button>
       <button
         class="icon-btn"
         class:active={isBookmarked}
         on:click={toggleBookmark}
-        title="Bookmark this page (B)">{isBookmarked ? '★' : '☆'}</button>
+        title="Bookmark this page (B)" aria-label="Bookmark this page">{isBookmarked ? '★' : '☆'}</button>
       <button
         class="icon-btn"
         class:active={panel === 'toc'}
         on:click={() => togglePanel('toc')}
-        title="Outline + bookmarks (O)">≡</button>
+        title="Outline + bookmarks (O)" aria-label="Outline + bookmarks">≡</button>
       <button
         class="icon-btn"
         class:active={doubleMode}
         on:click={toggleDouble}
-        title="Double-page mode (D)">⊞</button>
+        title="Double-page mode (D)" aria-label="Double-page mode">⊞</button>
       <button
         class="icon-btn"
         class:active={panel === 'thumbs'}
         on:click={() => togglePanel('thumbs')}
-        title="Thumbnails (T)">☰</button>
+        title="Thumbnails (T)" aria-label="Thumbnails">☰</button>
       <button
         class="icon-btn"
         class:active={showImages}
         on:click={toggleImages}
-        title="Embedded images">🖼</button>
-      <button class="icon-btn" on:click={toggleFullscreen} title="Fullscreen (F)">⛶</button>
+        title="Embedded images" aria-label="Embedded images">🖼</button>
+      <button class="icon-btn" on:click={toggleFullscreen} title="Fullscreen (F)" aria-label="Fullscreen">⛶</button>
     </div>
   </div>
 
@@ -450,11 +450,11 @@
   <!-- svelte-ignore a11y-no-static-element-interactions -->
   <div class="backdrop" on:click={toggleImages}>
     <!-- svelte-ignore a11y-click-events-have-key-events -->
-    <!-- svelte-ignore a11y-no-static-element-interactions -->
-    <div class="img-modal" on:click|stopPropagation>
+    <!-- svelte-ignore a11y-no-noninteractive-element-interactions -->
+    <div class="img-modal" role="dialog" aria-modal="true" aria-label="Embedded images" on:click|stopPropagation>
       <div class="modal-hd">
         <span>Images — page {page}{doubleMode && doc && page + 1 <= doc.page_count ? `–${page + 1}` : ''}</span>
-        <button on:click={toggleImages}>✕</button>
+        <button on:click={toggleImages} aria-label="Close">✕</button>
       </div>
       <div class="modal-bd">
         {#if imagesLoading}
@@ -492,13 +492,13 @@
 <style>
   .loading {
     display: flex; align-items: center; justify-content: center;
-    height: 100vh; color: #555; font-size: .9rem;
+    height: 100dvh; color: #888; font-size: .9rem;
   }
 
   .reader {
     display: flex;
     flex-direction: column;
-    height: 100vh;
+    height: 100dvh;
     overflow: hidden;
     background: #0d0d0d;
   }
@@ -518,7 +518,7 @@
 
   .back {
     font-size: .8rem;
-    color: #666;
+    color: #888;
     white-space: nowrap;
     padding: 4px 6px;
     border-radius: 4px;
@@ -562,7 +562,7 @@
     padding: 3px 8px;
     white-space: nowrap;
   }
-  .of { color: #555; margin-left: 3px; }
+  .of { color: #888; margin-left: 3px; }
 
   .toolbar-right {
     display: flex;
@@ -677,7 +677,7 @@
 
   .spread-wrap {
     position: relative;
-    max-height: calc(100vh - 50px);
+    max-height: calc(100dvh - 50px);
     max-width: 45vw;
     flex: 1 1 auto;
   }
@@ -753,7 +753,7 @@
   .modal-hd button {
     background: none;
     border: none;
-    color: #555;
+    color: #888;
     cursor: pointer;
     font-size: .8rem;
     padding: 2px 6px;
@@ -767,7 +767,7 @@
     scrollbar-width: thin;
     scrollbar-color: #333 transparent;
   }
-  .hint { color: #555; font-size: .85rem; margin: 4px; }
+  .hint { color: #888; font-size: .85rem; margin: 4px; }
   .img-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
@@ -792,7 +792,7 @@
   }
   .img-dims {
     font-size: .6rem;
-    color: #555;
+    color: #888;
     text-align: center;
   }
   .img-actions {

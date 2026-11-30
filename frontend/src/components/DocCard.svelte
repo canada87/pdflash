@@ -11,77 +11,81 @@
   }
 </script>
 
-<button class="card" on:click={() => dispatch('open', doc)}>
-  <div class="cover-wrap">
-    {#if doc.blurhash}
-      <img class="blur" src={doc.blurhash} alt="" aria-hidden="true" />
-    {/if}
-    <img
-      class="cover"
-      class:visible={coverLoaded}
-      src="/cache/covers/{doc.hash}.webp"
-      alt={doc.title}
-      on:load={() => (coverLoaded = true)}
-    />
-    {#if doc.status !== 'ready'}
-      <div class="status-badge">{doc.status}</div>
-    {/if}
-  </div>
-
-  <div class="meta">
-    <div class="title">{doc.title}</div>
-    {#if doc.author}
-      <div class="author">{doc.author}</div>
-    {/if}
-    {#if doc.progress_pct > 0}
-      <div class="bar-wrap">
-        <div class="bar-fill" style="width:{doc.progress_pct}%"></div>
-      </div>
-    {/if}
-
-    <!-- Delete button (span to avoid nested <button> inside card <button>) -->
-    <!-- svelte-ignore a11y-click-events-have-key-events -->
-    <!-- svelte-ignore a11y-no-static-element-interactions -->
-    <span
-      class="btn-delete"
-      on:click|stopPropagation={() => dispatch('delete', doc)}
-      title="Delete document"
-    >✕</span>
-
-    <!-- Tag chips + edit button -->
-    <div class="tag-row">
-      {#each (doc.tags ?? []) as tag}
-        <!-- svelte-ignore a11y-click-events-have-key-events -->
-        <span
-          class="tag-chip"
-          style="--tc:{tagColor(tag)}"
-          on:click|stopPropagation={() => dispatch('filter-tag', tag)}
-          title="Filter by {tag}"
-        >{tag}</span>
-      {/each}
-      <button
-        class="tag-edit"
-        on:click|stopPropagation={() => dispatch('edit-tags', doc)}
-        title="Edit tags"
-      >⊕</button>
+<article class="card">
+  <a class="card-link" href="#/r/{doc.id}/{doc.last_page || 1}">
+    <div class="cover-wrap">
+      {#if doc.blurhash}
+        <img class="blur" src={doc.blurhash} alt="" aria-hidden="true" />
+      {/if}
+      <img
+        class="cover"
+        class:visible={coverLoaded}
+        src="/cache/covers/{doc.hash}.webp"
+        alt=""
+        loading="lazy"
+        decoding="async"
+        on:load={() => (coverLoaded = true)}
+      />
+      {#if doc.status !== 'ready'}
+        <div class="status-badge">{doc.status}</div>
+      {/if}
     </div>
+
+    <div class="meta">
+      <div class="title">{doc.title}</div>
+      {#if doc.author}
+        <div class="author">{doc.author}</div>
+      {/if}
+      {#if doc.progress_pct > 0}
+        <div class="bar-wrap" role="progressbar" aria-valuenow={doc.progress_pct} aria-valuemin="0" aria-valuemax="100" aria-label="Reading progress">
+          <div class="bar-fill" style="width:{doc.progress_pct}%"></div>
+        </div>
+      {/if}
+    </div>
+  </a>
+
+  <button
+    class="btn-delete"
+    on:click={() => dispatch('delete', doc)}
+    title="Delete document"
+    aria-label="Delete {doc.title}"
+  >✕</button>
+
+  <!-- Tag chips + edit button -->
+  <div class="tag-row">
+    {#each (doc.tags ?? []) as tag}
+      <button
+        class="tag-chip"
+        style="--tc:{tagColor(tag)}"
+        on:click={() => dispatch('filter-tag', tag)}
+        title="Filter by {tag}"
+      >{tag}</button>
+    {/each}
+    <button
+      class="tag-edit"
+      on:click={() => dispatch('edit-tags', doc)}
+      title="Edit tags"
+      aria-label="Edit tags of {doc.title}"
+    >⊕</button>
   </div>
-</button>
+</article>
 
 <style>
   .card {
+    position: relative;
     background: #1c1c1c;
     border: 1px solid #2a2a2a;
     border-radius: 8px;
     overflow: hidden;
-    cursor: pointer;
-    text-align: left;
-    color: inherit;
-    width: 100%;
     transition: border-color 100ms, transform 100ms;
   }
   .card:hover { border-color: #444; transform: translateY(-2px); }
   .card:active { transform: translateY(0); }
+
+  .card-link { display: block; color: inherit; text-decoration: none; }
+  .card-link:focus-visible { outline: 2px solid #3b82f6; outline-offset: -2px; border-radius: 8px; }
+  button { font-family: inherit; }
+  button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
 
   .cover-wrap {
     position: relative;
@@ -121,7 +125,7 @@
     letter-spacing: .05em;
   }
 
-  .meta { padding: 8px; }
+  .meta { padding: 8px 8px 0; }
   .title {
     font-size: .8rem;
     line-height: 1.35;
@@ -132,7 +136,7 @@
   }
   .author {
     font-size: .7rem;
-    color: #666;
+    color: #888;
     margin-top: 2px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -157,7 +161,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 3px;
-    margin-top: 6px;
+    padding: 6px 8px 8px;
     align-items: center;
   }
   .tag-chip {
@@ -195,14 +199,16 @@
     align-items: center;
     justify-content: center;
   }
-  .card:hover .btn-delete { opacity: 1; }
+  .card:hover .btn-delete,
+  .card:focus-within .btn-delete { opacity: 1; }
+  @media (hover: none) { .btn-delete { opacity: 1; } }
   .btn-delete:hover { color: #fff; background: rgba(220,38,38,.8); }
 
   .tag-edit {
     background: none;
     border: 1px dashed #333;
     border-radius: 3px;
-    color: #555;
+    color: #888;
     font-size: .65rem;
     padding: 1px 4px;
     cursor: pointer;

@@ -119,7 +119,7 @@
   .close {
     background: none;
     border: none;
-    color: #555;
+    color: #888;
     font-size: .75rem;
     cursor: pointer;
     padding: 4px 6px;
@@ -130,7 +130,7 @@
 
   .hint {
     padding: 10px 14px;
-    color: #555;
+    color: #888;
     font-size: .78rem;
   }
   .hint.err { color: #e55; }

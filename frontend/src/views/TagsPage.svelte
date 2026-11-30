@@ -10,6 +10,7 @@
 
   let tags    = [];
   let loading = true;
+  let error   = '';
 
   $: roots    = tags.filter(t => t.parent_id === null).sort((a, b) => a.name.localeCompare(b.name));
   $: childMap = tags.reduce((m, t) => {
@@ -47,7 +48,9 @@
   async function saveNew() {
     const name = newName.trim();
     if (!name) return;
-    await createTag(name, newColor, newParentId);
+    error = '';
+    try { await createTag(name, newColor, newParentId); }
+    catch (err) { error = `Could not create "${name}": ${err.message}`; return; }
     creating = false;
     await load();
   }
@@ -65,7 +68,9 @@
   async function saveEdit() {
     const name = editName.trim();
     if (!name) return;
-    await updateTag(editId, { name, color: editColor, parent_id: editParentId });
+    error = '';
+    try { await updateTag(editId, { name, color: editColor, parent_id: editParentId }); }
+    catch (err) { error = `Could not save "${name}": ${err.message}`; return; }
     editId = null;
     await load();
   }
@@ -76,7 +81,9 @@
       ? `Delete "${tag.name}"? Its ${children.length} child tag(s) will become top-level.`
       : `Delete tag "${tag.name}"?`;
     if (!confirm(msg)) return;
-    await deleteTag(tag.id);
+    error = '';
+    const res = await deleteTag(tag.id).catch(() => null);
+    if (!res?.ok) error = `Could not delete "${tag.name}".`;
     await load();
   }
 </script>
@@ -89,6 +96,10 @@
       <button class="btn-new" on:click={startCreate}>＋ New tag</button>
     </div>
   </header>
+
+  {#if error}
+    <p class="error" role="alert">{error}</p>
+  {/if}
 
   <!-- ── Create form ── -->
   {#if creating}
@@ -188,8 +199,8 @@
             <span class="dot" style="background:{root.color}"></span>
             <span class="name">{root.name}</span>
             <span class="count">{(childMap[root.id]?.length) || ''}</span>
-            <button class="icon-btn" on:click={() => startEdit(root)} title="Edit">✎</button>
-            <button class="icon-btn danger" on:click={() => del(root)} title="Delete">✕</button>
+            <button class="icon-btn" on:click={() => startEdit(root)} title="Edit" aria-label="Edit {root.name}">✎</button>
+            <button class="icon-btn danger" on:click={() => del(root)} title="Delete" aria-label="Delete {root.name}">✕</button>
           </div>
         {/if}
 
@@ -231,8 +242,8 @@
               <span class="indent"></span>
               <span class="dot" style="background:{child.color}"></span>
               <span class="name">{child.name}</span>
-              <button class="icon-btn" on:click={() => startEdit(child)} title="Edit">✎</button>
-              <button class="icon-btn danger" on:click={() => del(child)} title="Delete">✕</button>
+              <button class="icon-btn" on:click={() => startEdit(child)} title="Edit" aria-label="Edit {child.name}">✎</button>
+              <button class="icon-btn danger" on:click={() => del(child)} title="Delete" aria-label="Delete {child.name}">✕</button>
             </div>
           {/if}
         {/each}
@@ -244,7 +255,7 @@
 
 <style>
   .page {
-    height: 100vh;
+    height: 100dvh;
     overflow-y: auto;
     padding: 20px 24px 48px;
     max-width: 680px;
@@ -260,7 +271,7 @@
   }
 
   .back {
-    color: #555;
+    color: #888;
     text-decoration: none;
     font-size: .82rem;
     flex-shrink: 0;
@@ -306,7 +317,7 @@
     font-size: .7rem;
     text-transform: uppercase;
     letter-spacing: .08em;
-    color: #555;
+    color: #888;
   }
 
   .field {
@@ -317,7 +328,7 @@
 
   .flabel {
     font-size: .7rem;
-    color: #555;
+    color: #888;
     text-transform: uppercase;
     letter-spacing: .06em;
   }
@@ -325,7 +336,7 @@
   .opt {
     text-transform: none;
     letter-spacing: 0;
-    color: #3a3a3a;
+    color: #888;
   }
 
   .finput {
@@ -386,7 +397,7 @@
     background: none;
     border: 1px solid #333;
     border-radius: 6px;
-    color: #666;
+    color: #888;
     font-size: .8rem;
     padding: 6px 14px;
     cursor: pointer;
@@ -446,7 +457,7 @@
 
   .count {
     font-size: .7rem;
-    color: #444;
+    color: #888;
     min-width: 16px;
     text-align: right;
     flex-shrink: 0;
@@ -455,7 +466,7 @@
   .icon-btn {
     background: none;
     border: none;
-    color: #444;
+    color: #888;
     font-size: .78rem;
     cursor: pointer;
     padding: 3px 6px;
@@ -464,7 +475,10 @@
     flex-shrink: 0;
     opacity: 0;
   }
-  .row:hover .icon-btn { opacity: 1; }
+  .row:hover .icon-btn,
+  .row:focus-within .icon-btn { opacity: 1; }
+  @media (hover: none) { .icon-btn { opacity: 1; } }
+  button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
   .icon-btn:hover { color: #aaa; background: #2a2a2a; }
   .icon-btn.danger:hover { color: #ef4444; background: rgba(239,68,68,.1); }
 
@@ -481,5 +495,15 @@
   }
   .child-edit { margin-left: 30px; }
 
-  .hint { color: #555; font-size: .875rem; }
+  .hint { color: #888; font-size: .875rem; }
+
+  .error {
+    margin-bottom: 16px;
+    padding: 8px 12px;
+    border: 1px solid rgba(239,68,68,.4);
+    background: rgba(239,68,68,.1);
+    border-radius: 6px;
+    color: #fca5a5;
+    font-size: .85rem;
+  }
 </style>
