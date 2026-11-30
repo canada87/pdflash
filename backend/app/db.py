@@ -222,7 +222,7 @@ def get_docs_gallery(
     tag_mode: str = "or",
     q: str = None,
     sort: str = "recent",
-    limit: int = 50,
+    limit: int = -1,  # SQLite: LIMIT -1 = no limit
     offset: int = 0,
 ) -> list[dict]:
     where = ["d.status = 'ready'"]

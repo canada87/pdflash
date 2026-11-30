@@ -22,7 +22,8 @@ async def list_docs(
     tag_mode: str = "or",   # "or" | "and"
     q: str = None,
     sort: str = "recent",
-    limit: int = 50,
+    # shortcut: -1 = whole library in one response (no pagination); add paging if libraries reach many thousands of docs
+    limit: int = -1,
     offset: int = 0,
 ):
     tag_list = [t.strip() for t in tags.split(",") if t.strip()] if tags else []
