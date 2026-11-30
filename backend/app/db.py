@@ -1,6 +1,7 @@
 from __future__ import annotations
 import os
 import sqlite3
+import unicodedata
 from typing import Optional
 
 _SCHEMA = """
@@ -61,10 +62,20 @@ CREATE VIRTUAL TABLE IF NOT EXISTS page_fts USING fts5(
 """
 
 
+def _fold(s: Optional[str]) -> Optional[str]:
+    """Lowercase and strip accents, so 'Perché' matches 'perche'."""
+    if s is None:
+        return None
+    return "".join(
+        c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c)
+    ).casefold()
+
+
 def init_db(db_path: str) -> sqlite3.Connection:
     os.makedirs(os.path.dirname(db_path), exist_ok=True)
     conn = sqlite3.connect(db_path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
+    conn.create_function("fold", 1, _fold, deterministic=True)
     conn.executescript(_SCHEMA)
     _migrate(conn)
     return conn
@@ -245,8 +256,9 @@ def get_docs_gallery(
             params.extend(tags)
 
     if q:
-        where.append("(d.title LIKE ? OR d.author LIKE ?)")
-        params += [f"%{q}%", f"%{q}%"]
+        # fold() is registered in init_db: accent- and case-insensitive match
+        where.append("(fold(d.title) LIKE ? OR fold(d.author) LIKE ?)")
+        params += [f"%{_fold(q)}%", f"%{_fold(q)}%"]
 
     order = {
         "recent": "d.added_at DESC",
